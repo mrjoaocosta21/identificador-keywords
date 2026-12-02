@@ -15,6 +15,16 @@ class InputError(ValueError):
     """Entrada inválida que pode ser explicada diretamente ao usuário."""
 
 
+def parse_excluded_terms(value: str) -> tuple[str, ...]:
+    """Aceita uma palavra por item e preserva a ordem informada."""
+
+    terms = (unicodedata.normalize("NFC", item.strip().lower()) for item in value.split(","))
+    unique_terms = tuple(dict.fromkeys(term for term in terms if term))
+    if any(not term.isalpha() for term in unique_terms):
+        raise InputError("Informe uma palavra por exclusão e separe os itens por vírgula.")
+    return unique_terms
+
+
 def _validate_text_content(text: str, name: str) -> None:
     """Rejeita caracteres de controle incompatíveis com texto simples."""
 

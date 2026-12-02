@@ -175,3 +175,64 @@ def test_default_portuguese_stemmer_groups_real_inflections_offline():
 def test_empty_document_collection_is_rejected():
     with pytest.raises(ValueError):
         identity_service().analyze([])
+
+
+@pytest.mark.parametrize("gap", [". ", ", ", " 123 ", "\r\n \r\n", " e "])
+def test_expressions_keep_boundaries_of_original_text(gap):
+    text = f"Inteligência artificial. Inteligência artificial. Inteligência{gap}artificial"
+    report = AnalysisService().analyze([Document("exemplo", text)])
+
+    assert [(item.term, item.frequency) for item in report.overall_expressions.keywords] == [
+        ("inteligência artificial", 2),
+    ]
+    assert report.overall_expressions.retained_tokens == 2
+
+
+def test_expressions_support_line_wraps_and_stay_within_each_document():
+    report = identity_service().analyze(
+        [Document("um", "rede\r\nlocal"), Document("dois", "rede"), Document("três", "local")]
+    )
+
+    (keyword,) = report.overall_expressions.keywords
+    assert (keyword.term, keyword.frequency) == ("rede local", 1)
+    assert keyword.document_counts == ((0, 1),)
+    assert not report.documents[1].expressions.keywords
+
+
+def test_contributions_include_groups_outside_an_individual_top_n():
+    report = AnalysisService().analyze(
+        [
+            Document("redes.txt", "Dados dados dados. Rede redes."),
+            Document("redes.txt", "Redes redes. Informação."),
+            Document("outro.txt", "Dispositivo."),
+        ],
+        top_n=1,
+    )
+
+    assert report.documents[0].ranking.keywords[0].term == "dados"
+    (keyword,) = report.overall.keywords
+    assert keyword.term == "redes"
+    assert keyword.frequency == 4
+    assert keyword.variant_counts == (("rede", 1), ("redes", 3))
+    assert keyword.document_counts == ((0, 2), (1, 2))
+
+
+def test_excluded_words_remove_variants_and_break_expressions():
+    service = AnalysisService(TextPreprocessor(excluded_terms=("estudo", "acao")))
+    report = service.analyze(
+        [
+            Document(
+                "exemplo", "Dados estudos seguros. Estudo acadêmico. Ação digital. Redes seguras."
+            )
+        ]
+    )
+
+    assert report.documents[0].trace.filtered_tokens == (
+        "dados",
+        "seguros",
+        "academico",
+        "digital",
+        "redes",
+        "seguras",
+    )
+    assert [item.term for item in report.overall_expressions.keywords] == ["redes seguras"]

@@ -38,20 +38,26 @@ As dependências diretas estão fixadas em `requirements.txt`: Streamlit 1.67.0 
 ## Usar a aplicação
 
 1. Escolha entre colar um texto e enviar arquivos `.txt`.
-2. Informe quantos resultados deseja ver, por meio do campo N.
+2. Informe quantos resultados deseja ver, por meio do campo N. Em **Opções da análise**, você pode informar palavras para ignorar, separadas por vírgula.
 3. Solicite a análise.
-4. Consulte o ranking consolidado ou selecione um documento.
+4. Consulte o ranking consolidado ou selecione um documento. Alterne entre **Palavras-chave** e **Expressões**.
 5. Explore as etapas de pré-processamento e, se desejar, exporte o ranking exibido em CSV.
 
-O botão **Usar texto de exemplo** carrega um texto pronto; **Limpar análise** descarta o texto e os resultados da sessão. Alterações na entrada ou em N são aplicadas ao pressionar **Analisar conteúdo** novamente.
+O botão **Usar texto de exemplo** carrega um texto pronto. **Limpar análise** descarta o texto, os arquivos selecionados, as exclusões e os resultados da sessão. Alternar a origem preserva o texto digitado e o último relatório. Ao editar a entrada, N ou as exclusões, pressione **Analisar conteúdo** para atualizar os rankings e o CSV.
 
-A tabela apresenta o termo representativo, o radical usado no agrupamento, a frequência agregada e as variantes encontradas. O termo representativo é a forma original em minúsculas mais frequente naquele grupo; em caso de empate, prevalece a ordem alfabética.
+A tabela apresenta o termo representativo e a frequência agregada. Abra **Ver radicais e variantes** para consultar a contagem de cada variante na página selecionada. No consolidado de arquivos, **Ver contribuição por arquivo** mostra quantas ocorrências do grupo selecionado vieram de cada documento. O termo representativo é a forma original em minúsculas mais frequente naquele grupo. Em caso de empate, prevalece a ordem alfabética.
 
 O ranking usa frequência decrescente e desempate alfabético pelo termo representativo. N limita apenas a quantidade de linhas exibidas: as métricas continuam considerando todos os termos processados. Se houver menos de N grupos, todos são apresentados.
 
-As métricas diferenciam palavras identificadas antes da filtragem, ocorrências mantidas após a remoção de stopwords e grupos distintos após o stemming. Em vários documentos, a frequência consolidada soma as ocorrências de todos eles; os rankings individuais preservam o contexto de cada arquivo.
+As métricas diferenciam palavras ou pares identificados, ocorrências mantidas após a filtragem e grupos distintos após o stemming. A frequência consolidada soma as ocorrências de todos os documentos antes de aplicar N. Os rankings individuais preservam o contexto de cada arquivo.
 
-O gráfico opcional compara até 15 grupos. A tabela e o CSV contêm todas as linhas do ranking selecionado, até o N solicitado. As etapas mostram prévias de até 4.000 caracteres ou 200 termos para facilitar a leitura; esses recortes não limitam a contagem do documento completo.
+### Expressões e exclusões
+
+O ranking de expressões conta pares vizinhos no texto original, como **inteligência artificial**. As duas palavras precisam passar pelo filtro. Pontuação, números, quebras de parágrafo e palavras filtradas interrompem a formação do par. Uma quebra simples de linha pode fazer parte da mesma expressão. As variantes são agrupadas pelos radicais na ordem em que aparecem.
+
+As exclusões valem para palavras e expressões. Cada item é uma palavra, como `estudo`. O filtro também alcança variantes que compartilham seu radical, como `estudos`. O último relatório conserva as exclusões com que foi gerado até a próxima análise válida.
+
+O gráfico opcional compara até 15 grupos. A tabela exibe até 25 termos por página, e o CSV reúne todas as posições do ranking selecionado, até o N solicitado. As etapas mostram prévias de até 4.000 caracteres ou 200 termos para facilitar a leitura. A contagem considera o documento completo.
 
 ### Entradas e limites
 
@@ -78,7 +84,7 @@ Normalização para comparação e remoção de stopwords
         ↓
 Stemming em português
         ↓
-Agrupamento, contagem e ordenação
+Agrupamento de palavras e expressões, contagem e ordenação
         ↓
 Seleção dos N resultados
 ```
@@ -114,6 +120,7 @@ palavras_chave/
     data/stopwords_pt.txt       Lista local de stopwords
 tests/                         Testes do núcleo, entradas, interface e CSV
 exemplos/                      Textos para demonstração
+avaliacao/                     Textos anotados e cálculo de precisão no top 5
 ```
 
 O núcleo não depende da interface. O pré-processador admite substituição de stopwords e da função de stemming, o que permite testar as regras de contagem isoladamente e experimentar outras estratégias sem alterar a tela. A aplicação não precisa de banco de dados nem de uma API separada.
@@ -132,6 +139,16 @@ python -m ruff format --check .
 Os testes cobrem contagem e agrupamento, ordenação e empates, consolidação de documentos, acentos, stopwords, pontuação sem espaços, entradas vazias e os limites de N e dos arquivos. Os testes da interface usam o AppTest do Streamlit com uploads reais, seleção de documentos, etapas do processamento, limpeza e tratamento de erros. A exportação é verificada pela leitura do CSV, incluindo acentos, separador e frequências.
 
 O AppTest não substitui a verificação visual nem a avaliação com tecnologias assistivas. A navegação por teclado, o foco, os rótulos e a leitura em telas pequenas também devem ser conferidos no navegador ao modificar a interface.
+
+### Avaliar a relevância
+
+```sh
+python -m avaliacao
+```
+
+O comando compara os dois rankings com referências anotadas manualmente em [avaliacao/casos.json](avaliacao/casos.json). A base contém cinco textos didáticos originais sobre temas diferentes. Os acertos são medidos por radical e divididos por cinco posições em cada texto. A precisão agregada divide a soma de acertos pelas 25 posições de cada ranking.
+
+As referências de palavras e expressões são diferentes, pois avaliam unidades distintas. Os resultados descrevem apenas esta amostra didática.
 
 ### Roteiro de demonstração
 

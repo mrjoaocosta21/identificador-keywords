@@ -25,12 +25,14 @@ class PreprocessingTrace:
 
 @dataclass(frozen=True, slots=True)
 class Keyword:
-    """Família de termos; a frequência soma todas as suas variantes."""
+    """Grupo de variantes, com contribuições indexadas pela posição do documento."""
 
     term: str
     stem: str
     frequency: int
     variants: tuple[str, ...]
+    variant_counts: tuple[tuple[str, int], ...] = ()
+    document_counts: tuple[tuple[int, int], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,6 +45,9 @@ class Ranking:
     unique_terms: int
 
 
+EMPTY_RANKING = Ranking(keywords=(), total_tokens=0, retained_tokens=0, unique_terms=0)
+
+
 @dataclass(frozen=True, slots=True)
 class DocumentAnalysis:
     """Análise individual que conserva o documento e seu processamento."""
@@ -50,6 +55,7 @@ class DocumentAnalysis:
     document: Document
     trace: PreprocessingTrace
     ranking: Ranking
+    expressions: Ranking = EMPTY_RANKING
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,3 +65,4 @@ class AnalysisReport:
     overall: Ranking
     documents: tuple[DocumentAnalysis, ...]
     top_n: int
+    overall_expressions: Ranking = EMPTY_RANKING

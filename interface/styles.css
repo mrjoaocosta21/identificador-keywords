@@ -1,0 +1,31 @@
+[data-testid="stCaptionContainer"] {
+    opacity: 0.8;
+}
+
+[data-testid="stElementContainer"]:has([data-app-localization]) {
+    display: none;
+}
+
+[data-testid="stTable"] table {
+    width: 100%;
+    table-layout: fixed;
+}
+
+[data-testid="stTable"] :is(th, td) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+    [data-testid="stMainBlockContainer"] {
+        padding-top: 4.25rem;
+    }
+
+    [data-testid="stMainBlockContainer"] h1 {
+        font-size: 1.875rem;
+    }
+
+    .st-key-analysis_input h2 {
+        font-size: 1.375rem;
+    }
+}

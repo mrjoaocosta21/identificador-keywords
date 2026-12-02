@@ -1,0 +1,69 @@
+<span hidden data-app-localization></span>
+<script>
+(() => {
+    // Streamlit does not expose a page language or translated uploader strings.
+    const root = document.documentElement;
+    root.lang = "pt-BR";
+
+    const observerKey = Symbol.for("palavras-chave.localizacao");
+    if (window[observerKey]) {
+        return;
+    }
+
+    const nativeTextSelector = [
+        '[data-testid="stFileUploaderDropzone"]',
+        ':is([data-testid="stTextArea"], [data-testid="stTextInput"]) [data-testid="InputInstructions"]',
+    ].join(", ");
+    const uploadControlsSelector = '[data-testid="stFileUploader"] [aria-label]';
+    const textTranslations = new Map([
+        ["Upload", "Selecionar arquivos"],
+        ["Browse files", "Selecionar arquivos"],
+        ["Drag and drop files here", "Arraste e solte os arquivos aqui"],
+    ]);
+    const labelTranslations = new Map([
+        ["file upload", "Envio de arquivos"],
+        ["Add files", "Adicionar arquivos"],
+        ["Previous page", "Página anterior"],
+        ["Next page", "Próxima página"],
+    ]);
+
+    function translateText(element) {
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) {
+            const node = walker.currentNode;
+            const text = node.data;
+            const translation = textTranslations.get(text.trim()) ?? text
+                .replace(/(\d+(?:[.,]\d+)?)\s*MB per file\b/g, "$1 MB por arquivo")
+                .replace(/^Press (.+) to apply$/, "Edição pendente · $1 para confirmar");
+            if (translation !== text) {
+                node.data = translation;
+            }
+        }
+    }
+
+    function translateUploadLabel(element) {
+        const label = element.getAttribute("aria-label");
+        const translation = labelTranslations.get(label) ?? label
+            .replace(/^Cancel upload of /, "Cancelar envio de ")
+            .replace(/^Remove /, "Remover ");
+        if (translation !== label) {
+            element.setAttribute("aria-label", translation);
+        }
+    }
+
+    function localizeInputs() {
+        document.querySelectorAll(nativeTextSelector).forEach(translateText);
+        document.querySelectorAll(uploadControlsSelector).forEach(translateUploadLabel);
+    }
+
+    const observer = new MutationObserver(localizeInputs);
+    observer.observe(document.querySelector("main") ?? document.body, {
+        childList: true,
+        characterData: true,
+        attributeFilter: ["aria-label"],
+        subtree: true,
+    });
+    window[observerKey] = observer;
+    localizeInputs();
+})();
+</script>

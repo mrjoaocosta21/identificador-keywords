@@ -4,107 +4,81 @@ Execute com: python -m streamlit run app.py
 """
 
 import logging
+from math import ceil
 from pathlib import Path
+from string import punctuation
+from typing import NamedTuple
 
 import streamlit as st
+from streamlit.typing import UploadedFile
 
-from palavras_chave import AnalysisReport, AnalysisService, Document, InputError, Ranking
-from palavras_chave.export import ranking_csv, ranking_rows
+from palavras_chave import (
+    AnalysisReport,
+    AnalysisService,
+    Document,
+    InputError,
+    Keyword,
+    Ranking,
+    TextPreprocessor,
+)
+from palavras_chave.export import ranking_csv
 from palavras_chave.inputs import (
     MAX_DOCUMENTS,
     MAX_FILE_BYTES,
     MAX_TOTAL_CHARACTERS,
     decode_text_file,
+    parse_excluded_terms,
 )
-from palavras_chave.models import DocumentAnalysis
+from palavras_chave.models import EMPTY_RANKING, DocumentAnalysis
 
 LOGGER = logging.getLogger(__name__)
 BASE_DIR = Path(__file__).resolve().parent
+UI_DIR = BASE_DIR / "interface"
 TEXT_MODE = "Colar texto"
 FILE_MODE = "Enviar arquivos .txt"
+WORD_RANKING = "Palavras-chave"
+EXPRESSION_RANKING = "Expressões"
+RANKING_PAGE_SIZE = 25
 PREVIEW_CHARACTERS = 4_000
 PREVIEW_TOKENS = 200
+MARKDOWN_ESCAPES = str.maketrans({character: f"\\{character}" for character in punctuation})
 
 
-def clear_report() -> None:
-    """Descarta o resultado anterior quando a origem da entrada é alterada."""
-    st.session_state.pop("report", None)
+class AnalysisInput(NamedTuple):
+    mode: str
+    top_n: int
+    content: str | tuple[str, ...]
+    exclusions: str = ""
+
+
+def clear_input_error() -> None:
     st.session_state.pop("input_error", None)
 
 
 def reset_workspace() -> None:
-    """Limpa o texto, os resultados e recria o campo de arquivos enviados."""
-    clear_report()
+    """Limpa o conteúdo, as exclusões e os resultados da sessão."""
+    clear_input_error()
+    st.session_state.pop("report", None)
+    st.session_state.pop("report_input", None)
     st.session_state["text_content"] = ""
+    st.session_state["excluded_terms"] = ""
     st.session_state["upload_generation"] = st.session_state.get("upload_generation", 0) + 1
 
 
 def load_example() -> None:
     """Carrega um texto curto para a primeira análise e para o seminário."""
-    clear_report()
+    clear_input_error()
     st.session_state["input_mode"] = TEXT_MODE
     st.session_state["text_content"] = (BASE_DIR / "exemplos" / "pln.txt").read_text(
         encoding="utf-8"
     )
 
 
-def render_input() -> None:
-    """Reúne a entrada e só inicia o processamento após a confirmação do formulário."""
-    with st.container(border=True):
-        st.header("1. Adicione o conteúdo")
-        st.radio(
-            "Origem do conteúdo",
-            [TEXT_MODE, FILE_MODE],
-            horizontal=True,
-            key="input_mode",
-            on_change=clear_report,
-        )
-        example_column, reset_column = st.columns(2)
-        example_column.button("Usar texto de exemplo", on_click=load_example, width="stretch")
-        reset_column.button("Limpar análise", on_click=reset_workspace, width="stretch")
-
-        with st.form("analysis_form"):
-            uploads = []
-            text = ""
-            if st.session_state["input_mode"] == TEXT_MODE:
-                text = st.text_area(
-                    "Texto para analisar",
-                    key="text_content",
-                    height=220,
-                    max_chars=MAX_TOTAL_CHARACTERS,
-                    placeholder="Cole um texto em português ou use o exemplo acima.",
-                    help="O texto é processado na sessão e não é salvo em arquivo.",
-                )
-            else:
-                uploads = st.file_uploader(
-                    "Selecione os documentos",
-                    type=["txt"],
-                    accept_multiple_files=True,
-                    key=f"uploads_{st.session_state.get('upload_generation', 0)}",
-                    help="Até 20 arquivos .txt, com 1 MB por arquivo, em UTF-8.",
-                )
-                st.caption("A análise usa todos os arquivos selecionados, sem gravá-los no disco.")
-
-            top_n = st.number_input(
-                "Quantidade de palavras-chave (N)",
-                min_value=1,
-                value=10,
-                step=1,
-                key="top_n",
-                help="Se houver menos grupos de termos que N, todos serão exibidos.",
-            )
-            st.caption(
-                "Depois de alterar o conteúdo ou N, selecione Analisar conteúdo para atualizar."
-            )
-            submitted = st.form_submit_button("Analisar conteúdo", type="primary", width="stretch")
-
-    if not submitted:
-        return
-
-    clear_report()
+def analyze_input(selection: AnalysisInput, text: str, uploads: list[UploadedFile]) -> None:
+    clear_input_error()
     try:
         with st.spinner("Preparando os termos e calculando as frequências…"):
-            if st.session_state["input_mode"] == TEXT_MODE:
+            if selection.mode == TEXT_MODE:
                 if not text.strip():
                     raise InputError("Cole um texto ou use o exemplo antes de iniciar a análise.")
                 documents = [Document(name="Texto colado", text=text)]
@@ -118,9 +92,14 @@ def render_input() -> None:
                     if upload.size > MAX_FILE_BYTES:
                         raise InputError(f"O arquivo {upload.name!r} ultrapassa o limite de 1 MB.")
                     documents.append(decode_text_file(upload.name, upload.getvalue()))
-            st.session_state["report"] = AnalysisService().analyze(documents, top_n=int(top_n))
+            excluded_terms = parse_excluded_terms(selection.exclusions)
+            preprocessor = TextPreprocessor(excluded_terms=excluded_terms)
+            report = AnalysisService(preprocessor).analyze(documents, top_n=selection.top_n)
+            st.session_state["report"] = report
+            st.session_state["report_input"] = selection
             st.session_state["result_scope"] = -1
             st.session_state["trace_document"] = 0
+            reset_ranking_page()
     except InputError as error:
         st.session_state["input_error"] = str(error)
     except OSError:
@@ -131,50 +110,186 @@ def render_input() -> None:
         )
 
 
-def render_ranking(ranking: Ranking, top_n: int, scope: int) -> None:
+def render_input() -> AnalysisInput:
+    with st.container(key="analysis_input"):
+        st.header("Adicione o conteúdo")
+        mode = st.radio(
+            "Origem do conteúdo",
+            [TEXT_MODE, FILE_MODE],
+            horizontal=True,
+            key="input_mode",
+            on_change=clear_input_error,
+        )
+
+        text = ""
+        uploads: list[UploadedFile] = []
+        if mode == TEXT_MODE:
+            st.button("Usar texto de exemplo", type="tertiary", on_click=load_example)
+            text = st.text_area(
+                "Texto para analisar",
+                key="text_content",
+                persist_state="page",
+                height=128,
+                max_chars=MAX_TOTAL_CHARACTERS,
+                placeholder="Cole um texto em português.",
+                help="O texto é processado na sessão e não é salvo em arquivo.",
+                on_change=clear_input_error,
+            )
+        else:
+            uploads = st.file_uploader(
+                "Selecione os documentos",
+                type=["txt"],
+                accept_multiple_files=True,
+                key=f"uploads_{st.session_state.get('upload_generation', 0)}",
+                on_change=clear_input_error,
+            )
+            st.caption("Até 20 arquivos .txt em UTF-8, com 1 MB por arquivo.")
+
+        top_n = st.number_input(
+            "Quantidade de palavras-chave",
+            min_value=1,
+            value=10,
+            step=1,
+            key="top_n",
+            on_change=clear_input_error,
+        )
+        with st.expander("Opções da análise"):
+            exclusions = st.text_input(
+                "Termos para ignorar",
+                key="excluded_terms",
+                placeholder="estudo, resultado",
+                help="Separe as palavras por vírgula. Variantes com o mesmo radical são ignoradas.",
+                on_change=clear_input_error,
+            ).strip()
+        content = text if mode == TEXT_MODE else tuple(upload.file_id for upload in uploads)
+        selection = AnalysisInput(mode, top_n, content, exclusions)
+
+        if st.button("Analisar conteúdo", type="primary", width="stretch"):
+            analyze_input(selection, text, uploads)
+
+        if error := st.session_state.get("input_error"):
+            st.error(error)
+
+        has_content = st.session_state.get("text_content") or uploads or exclusions
+        if has_content or "report" in st.session_state:
+            st.button("Limpar análise", type="tertiary", on_click=reset_workspace)
+
+    return selection
+
+
+def reset_ranking_page() -> None:
+    st.session_state["ranking_page"] = 1
+
+
+def render_document_counts(keywords: tuple[Keyword, ...], names: tuple[str, ...]) -> None:
+    with st.expander("Ver contribuição por arquivo"):
+        by_term = {item.term: item for item in keywords}
+        selected = st.selectbox("Termo para detalhar", list(by_term))
+        counts = dict(by_term[selected].document_counts)
+        st.table(
+            [
+                {
+                    "Arquivo": f"{index + 1} · {name.translate(MARKDOWN_ESCAPES)}",
+                    "Frequência": counts.get(index, 0),
+                }
+                for index, name in enumerate(names)
+            ],
+            hide_index=True,
+            border="horizontal",
+            alt="Contribuição de cada arquivo para o termo selecionado",
+        )
+
+
+def render_ranking(
+    ranking: Ranking,
+    top_n: int,
+    scope: int,
+    *,
+    expressions: bool,
+    document_names: tuple[str, ...],
+) -> None:
     """Mostra contagens completas e o recorte solicitado do ranking."""
     metrics = st.columns(3)
-    metrics[0].metric("Palavras identificadas", f"{ranking.total_tokens:,}".replace(",", "."))
-    metrics[1].metric("Após remover stopwords", f"{ranking.retained_tokens:,}".replace(",", "."))
-    metrics[2].metric("Radicais distintos", f"{ranking.unique_terms:,}".replace(",", "."))
+    identified_label = "Pares identificados" if expressions else "Palavras identificadas"
+    groups_label = "Grupos de expressões" if expressions else "Radicais distintos"
+    metrics[0].metric(identified_label, f"{ranking.total_tokens:,}".replace(",", "."))
+    metrics[1].metric("Após filtragem", f"{ranking.retained_tokens:,}".replace(",", "."))
+    metrics[2].metric(groups_label, f"{ranking.unique_terms:,}".replace(",", "."))
 
     if not ranking.keywords:
-        st.info(
-            "Nenhuma palavra-chave foi encontrada. O conteúdo pode conter apenas "
-            "stopwords, números ou pontuação. Experimente um texto com mais conteúdo."
-        )
+        if expressions:
+            st.info("Nenhuma expressão encontrada. São necessárias duas palavras vizinhas válidas.")
+        else:
+            st.info(
+                "Nenhuma palavra-chave foi encontrada. Experimente um texto com mais conteúdo "
+                "ou revise os termos excluídos."
+            )
         return
 
-    st.caption(
-        "Cada linha reúne palavras com o mesmo radical. A frequência soma as ocorrências "
-        "do grupo; o termo exibido é sua variante mais frequente."
-    )
-    rows = ranking_rows(ranking)
-    st.dataframe(
-        rows,
+    if expressions:
+        st.caption("Cada expressão reúne duas palavras vizinhas que passaram pela filtragem.")
+    else:
+        st.caption("A frequência soma as ocorrências das palavras agrupadas pelo mesmo radical.")
+    page = 1
+    shown_count = len(ranking.keywords)
+    if shown_count > RANKING_PAGE_SIZE:
+        page = st.number_input(
+            "Página do ranking",
+            min_value=1,
+            max_value=ceil(shown_count / RANKING_PAGE_SIZE),
+            key="ranking_page",
+            width=200,
+        )
+    start = (page - 1) * RANKING_PAGE_SIZE
+    page_keywords = ranking.keywords[start : start + RANKING_PAGE_SIZE]
+    if shown_count > RANKING_PAGE_SIZE:
+        st.caption(f"Posições {start + 1} a {start + len(page_keywords)} de {shown_count}.")
+    term_label = "Expressão" if expressions else "Termo"
+    ranking_label = "expressões" if expressions else "palavras-chave"
+    st.table(
+        [{term_label: item.term, "Frequência": item.frequency} for item in page_keywords],
         hide_index=True,
-        width="stretch",
-        column_config={
-            "Posição": st.column_config.NumberColumn(format="%d", width="small"),
-            "Termo": st.column_config.TextColumn("Termo representativo"),
-            "Frequência do grupo": st.column_config.NumberColumn(format="%d"),
-            "Variantes": st.column_config.TextColumn("Variantes encontradas", width="large"),
-        },
+        border="horizontal",
+        alt=f"Ranking de {ranking_label}",
     )
     if top_n > ranking.unique_terms:
         st.caption(
             f"Você pediu {top_n} resultados. Foram encontrados {ranking.unique_terms} grupos; "
-            "todos estão na tabela."
+            "todos estão disponíveis no ranking."
         )
 
+    file_prefix = "ranking-expressoes" if expressions else "ranking"
+    file_suffix = "geral" if scope == -1 else f"documento-{scope + 1}"
     st.download_button(
         "Baixar ranking em CSV",
         data=ranking_csv(ranking),
-        file_name="ranking-geral.csv" if scope == -1 else f"ranking-documento-{scope + 1}.csv",
+        file_name=f"{file_prefix}-{file_suffix}.csv",
         mime="text/csv",
         on_click="ignore",
-        help="Exporta as linhas exibidas, com frequência, radical e variantes.",
+        help="Exporta todas as posições do ranking selecionado, com radical e variantes.",
     )
+
+    with st.expander("Ver radicais e variantes"):
+        st.table(
+            [
+                {
+                    term_label: item.term,
+                    "Radical": item.stem,
+                    "Variantes": ", ".join(
+                        f"{variant} × {count}"
+                        for variant, count in getattr(item, "variant_counts", ())
+                    )
+                    or ", ".join(item.variants),
+                }
+                for item in page_keywords
+            ],
+            hide_index=True,
+            border="horizontal",
+            alt="Radicais e variantes dos termos desta página",
+        )
+
+    if document_names and getattr(page_keywords[0], "document_counts", ()):
+        render_document_counts(page_keywords, document_names)
 
     with st.expander("Comparar frequências no gráfico"):
         chart_keywords = ranking.keywords[:15]
@@ -194,7 +309,7 @@ def render_ranking(ranking: Ranking, top_n: int, scope: int) -> None:
                 "Os mesmos valores estão disponíveis na tabela acima."
             ),
         )
-        st.caption("O gráfico compara até 15 grupos. A tabela contém todos os resultados pedidos.")
+        st.caption("O gráfico compara até 15 grupos. Consulte o ranking para ver os demais.")
 
 
 def render_trace(analysis: DocumentAnalysis) -> None:
@@ -206,7 +321,7 @@ def render_trace(analysis: DocumentAnalysis) -> None:
         "Remoção de acentos": trace.normalized_text,
         "Separação por pontuação": trace.separated_text,
         "Palavras separadas (tokens)": " · ".join(trace.tokens[:PREVIEW_TOKENS]),
-        "Remoção de stopwords": " · ".join(trace.filtered_tokens[:PREVIEW_TOKENS]),
+        "Remoção de stopwords e exclusões": " · ".join(trace.filtered_tokens[:PREVIEW_TOKENS]),
         "Stemming e agrupamento": "\n".join(
             f"{token} → {stem}"
             for token, stem in zip(
@@ -229,12 +344,25 @@ def render_trace(analysis: DocumentAnalysis) -> None:
     )
 
 
-def render_results(report: AnalysisReport) -> None:
+def render_results(report: AnalysisReport, selection: AnalysisInput) -> None:
     """Permite explorar o consolidado e cada documento do relatório."""
+    previous_input: AnalysisInput | None = st.session_state.get("report_input")
+    st.header("Última análise")
     count = len(report.documents)
     document_label = "documento processado" if count == 1 else "documentos processados"
-    st.success(f"Análise concluída: {count} {document_label}.")
-    st.header("2. Explore os resultados")
+    text_source = count == 1 and report.documents[0].document.name == "Texto colado"
+    source = "Texto colado" if text_source else "Arquivos .txt"
+    st.caption(f"{source} · {count} {document_label} · até {report.top_n} resultados por ranking")
+    applied_exclusions = parse_excluded_terms(getattr(previous_input, "exclusions", ""))
+    if applied_exclusions:
+        st.caption(f"Exclusões aplicadas: {', '.join(applied_exclusions)}")
+    if selection != previous_input or st.session_state.get("input_error"):
+        st.info(
+            "Há alterações pendentes. O ranking e o CSV correspondem à última análise. "
+            "Selecione Analisar conteúdo para atualizar."
+        )
+    else:
+        st.success("Análise concluída.")
     scope = -1
     if count > 1:
         scope = st.selectbox(
@@ -246,11 +374,32 @@ def render_results(report: AnalysisReport) -> None:
                 else f"{index + 1}. {report.documents[index].document.name}"
             ),
             key="result_scope",
+            on_change=reset_ranking_page,
         )
-    ranking = report.overall if scope == -1 else report.documents[scope].ranking
-    render_ranking(ranking, report.top_n, scope)
+    view = st.radio(
+        "Tipo de ranking",
+        [WORD_RANKING, EXPRESSION_RANKING],
+        key="ranking_type",
+        horizontal=True,
+        on_change=reset_ranking_page,
+    )
+    expressions = view == EXPRESSION_RANKING
+    if scope == -1:
+        words = report.overall
+        phrases = getattr(report, "overall_expressions", EMPTY_RANKING)
+    else:
+        document = report.documents[scope]
+        words = document.ranking
+        phrases = getattr(document, "expressions", EMPTY_RANKING)
+    ranking = phrases if expressions else words
+    names = (
+        tuple(item.document.name for item in report.documents)
+        if scope == -1 and not text_source
+        else ()
+    )
+    render_ranking(ranking, report.top_n, scope, expressions=expressions, document_names=names)
 
-    with st.expander("3. Entenda o processamento"):
+    with st.expander("Entenda o processamento"):
         trace_index = scope if scope >= 0 else 0
         if count > 1 and scope == -1:
             trace_index = st.selectbox(
@@ -269,20 +418,14 @@ def main() -> None:
         page_icon="🔎",
         layout="centered",
     )
-    st.caption("PROCESSAMENTO DE LINGUAGEM NATURAL · PORTUGUÊS")
+    st.html(UI_DIR / "styles.css")
+    st.html(UI_DIR / "localization.html", unsafe_allow_javascript=True)
     st.title("Identificador de palavras-chave")
-    st.write(
-        "Explore os termos mais frequentes de um texto e acompanhe "
-        "como cada etapa do processamento transforma o resultado."
-    )
-    render_input()
+    st.write("Encontre os termos mais frequentes em textos em português.")
+    selection = render_input()
 
-    if error := st.session_state.get("input_error"):
-        st.error(error)
     if report := st.session_state.get("report"):
-        render_results(report)
-    elif not st.session_state.get("input_error"):
-        st.info("Adicione um texto ou documentos e selecione Analisar conteúdo para começar.")
+        render_results(report, selection)
 
     with st.expander("Como interpretar os resultados"):
         st.write(

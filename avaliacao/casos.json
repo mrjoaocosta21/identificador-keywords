@@ -1,0 +1,32 @@
+[
+  {
+    "tema": "Segurança de redes",
+    "texto": "A criptografia assimétrica protege a troca de chaves. A criptografia assimétrica usa uma chave pública e uma chave privada. Na rede local, a chave pública pode ser distribuída. A chave privada permanece com o destinatário e também serve para autenticação digital. O estudo registrou os resultados do estudo.",
+    "palavras": ["criptografia", "chave", "rede", "pública", "privada"],
+    "expressoes": ["criptografia assimétrica", "chave pública", "chave privada", "rede local", "autenticação digital"]
+  },
+  {
+    "tema": "Energia solar",
+    "texto": "Os painéis fotovoltaicos recebem radiação solar. A radiação solar é convertida em corrente contínua. Um inversor solar adapta a corrente contínua para uso na residência. A instalação de energia solar também exige dimensionar a área dos painéis fotovoltaicos.",
+    "palavras": ["painéis", "radiação", "solar", "corrente", "inversor"],
+    "expressoes": ["energia solar", "radiação solar", "painéis fotovoltaicos", "corrente contínua", "inversor solar"]
+  },
+  {
+    "tema": "Irrigação",
+    "texto": "A irrigação localizada reduz o desperdício de água no solo arenoso. O sensor capacitivo mede a umidade e orienta o manejo hídrico. A irrigação localizada depende da vazão nominal dos emissores. O sensor capacitivo dispara novas medições quando a água se distribui no solo arenoso.",
+    "palavras": ["irrigação", "solo", "umidade", "sensor", "vazão"],
+    "expressoes": ["irrigação localizada", "solo arenoso", "sensor capacitivo", "manejo hídrico", "vazão nominal"]
+  },
+  {
+    "tema": "Acessibilidade na web",
+    "texto": "Um formulário acessível permite navegação sequencial pelo teclado. O foco visível mostra a posição atual. O contraste visual melhora a leitura de rótulos e mensagens. As legendas sincronizadas complementam o vídeo que explica o formulário acessível. Durante o teste, o foco visível ajudou a localizar o botão.",
+    "palavras": ["formulário", "teclado", "foco", "contraste", "legendas"],
+    "expressoes": ["formulário acessível", "navegação sequencial", "foco visível", "contraste visual", "legendas sincronizadas"]
+  },
+  {
+    "tema": "Mobilidade urbana",
+    "texto": "A mobilidade urbana depende da integração do transporte coletivo. O transporte coletivo conecta bairros por linhas circulares. A tarifa integrada permite mudar de linha pagando uma vez. O planejamento do transporte urbano considera a demanda e a distribuição dos pontos. As linhas circulares ajudam a reduzir trechos descobertos.",
+    "palavras": ["mobilidade", "transporte", "linhas", "tarifa", "demanda"],
+    "expressoes": ["mobilidade urbana", "transporte coletivo", "linhas circulares", "tarifa integrada", "transporte urbano"]
+  }
+]

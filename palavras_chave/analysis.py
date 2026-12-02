@@ -2,6 +2,7 @@
 
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 
 from .inputs import InputError, validate_documents
 from .models import (
@@ -19,27 +20,67 @@ def _build_ranking(
     total_tokens: int,
     retained_tokens: int,
     top_n: int,
+    document_counts: Mapping[str, list[tuple[int, int]]] | None = None,
 ) -> Ranking:
     """Escolhe representantes e ordena sem limitar as métricas globais."""
 
+    ranked_groups = sorted(
+        (
+            (min(variants, key=lambda term: (-variants[term], term)), stem, variants.total())
+            for stem, variants in groups.items()
+        ),
+        key=lambda group: (-group[2], group[0]),
+    )
     keywords = []
-    for stem, variants in groups.items():
-        representative = min(variants, key=lambda term: (-variants[term], term))
+    for term, stem, frequency in ranked_groups[:top_n]:
+        variant_counts = tuple(sorted(groups[stem].items()))
+        contributions = document_counts.get(stem, ()) if document_counts is not None else ()
         keywords.append(
             Keyword(
-                term=representative,
+                term=term,
                 stem=stem,
-                frequency=sum(variants.values()),
-                variants=tuple(sorted(variants)),
+                frequency=frequency,
+                variants=tuple(variant for variant, _ in variant_counts),
+                variant_counts=variant_counts,
+                document_counts=tuple(contributions),
             )
         )
-    keywords.sort(key=lambda keyword: (-keyword.frequency, keyword.term))
     return Ranking(
-        keywords=tuple(keywords[:top_n]),
+        keywords=tuple(keywords),
         total_tokens=total_tokens,
         retained_tokens=retained_tokens,
         unique_terms=len(groups),
     )
+
+
+@dataclass
+class _CorpusCounts:
+    """Acumula os grupos completos antes de aplicar o limite do ranking."""
+
+    groups: dict[str, Counter[str]] = field(default_factory=lambda: defaultdict(Counter))
+    document_counts: dict[str, list[tuple[int, int]]] = field(
+        default_factory=lambda: defaultdict(list)
+    )
+    total_tokens: int = 0
+    retained_tokens: int = 0
+
+    def add_document(
+        self, index: int, groups: Mapping[str, Counter[str]], total_tokens: int, top_n: int
+    ) -> Ranking:
+        retained_tokens = 0
+        for stem, variants in groups.items():
+            count = variants.total()
+            self.groups[stem].update(variants)
+            self.document_counts[stem].append((index, count))
+            retained_tokens += count
+        self.total_tokens += total_tokens
+        self.retained_tokens += retained_tokens
+        return _build_ranking(groups, total_tokens, retained_tokens, top_n)
+
+    def build(self, top_n: int) -> Ranking:
+        return _build_ranking(
+            self.groups, self.total_tokens, self.retained_tokens, top_n, self.document_counts
+        )
 
 
 class AnalysisService:
@@ -55,30 +96,31 @@ class AnalysisService:
             raise InputError("A quantidade de palavras-chave deve ser um inteiro positivo.")
         validate_documents(documents)
 
-        all_groups: defaultdict[str, Counter[str]] = defaultdict(Counter)
+        words = _CorpusCounts()
+        expressions = _CorpusCounts()
         document_analyses: list[DocumentAnalysis] = []
-        total_tokens = 0
-        retained_tokens = 0
 
-        for document in documents:
+        for index, document in enumerate(documents):
             processed = self._preprocessor.process(document)
             groups: defaultdict[str, Counter[str]] = defaultdict(Counter)
             for stem, variant in processed.occurrences:
                 groups[stem][variant] += 1
-                all_groups[stem][variant] += 1
 
             trace = processed.trace
-            document_total = len(trace.tokens)
-            document_retained = len(trace.filtered_tokens)
-            ranking = _build_ranking(groups, document_total, document_retained, top_n)
             document_analyses.append(
-                DocumentAnalysis(document=document, trace=trace, ranking=ranking)
+                DocumentAnalysis(
+                    document=document,
+                    trace=trace,
+                    ranking=words.add_document(index, groups, len(trace.tokens), top_n),
+                    expressions=expressions.add_document(
+                        index, processed.expression_groups, processed.total_pairs, top_n
+                    ),
+                )
             )
-            total_tokens += document_total
-            retained_tokens += document_retained
 
         return AnalysisReport(
-            overall=_build_ranking(all_groups, total_tokens, retained_tokens, top_n),
+            overall=words.build(top_n),
             documents=tuple(document_analyses),
             top_n=top_n,
+            overall_expressions=expressions.build(top_n),
         )
