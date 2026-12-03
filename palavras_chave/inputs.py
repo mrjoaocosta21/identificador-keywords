@@ -15,12 +15,17 @@ class InputError(ValueError):
     """Entrada inválida que pode ser explicada diretamente ao usuário."""
 
 
-def parse_excluded_terms(value: str) -> tuple[str, ...]:
+def parse_excluded_terms(value: str, *, language: str = "portuguese") -> tuple[str, ...]:
     """Aceita uma palavra por item e preserva a ordem informada."""
 
     terms = (unicodedata.normalize("NFC", item.strip().lower()) for item in value.split(","))
     unique_terms = tuple(dict.fromkeys(term for term in terms if term))
-    if any(not term.isalpha() for term in unique_terms):
+    word_parts = unique_terms
+    if language == "english":
+        word_parts = tuple(
+            part for term in unique_terms for part in term.replace("’", "'").split("'")
+        )
+    if any(not part.isalpha() for part in word_parts):
         raise InputError("Informe uma palavra por exclusão e separe os itens por vírgula.")
     return unique_terms
 

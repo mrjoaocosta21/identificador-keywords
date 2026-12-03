@@ -172,6 +172,41 @@ def test_default_portuguese_stemmer_groups_real_inflections_offline():
     assert all(item.term not in {"o", "e", "as"} for item in report.overall.keywords)
 
 
+def test_english_stopwords_contractions_and_stemming_are_applied_offline():
+    report = AnalysisService(TextPreprocessor(language="english")).analyze(
+        [
+            Document(
+                "Networks",
+                "The connected networks and the connecting network. "
+                "The network’s connections don’t fail.",
+            )
+        ]
+    )
+
+    trace = report.documents[0].trace
+    assert "don't" in trace.tokens
+    assert set(trace.filtered_tokens).isdisjoint({"the", "and", "don't"})
+    groups = {item.stem: item for item in report.overall.keywords}
+    assert groups["connect"].frequency == 3
+    assert groups["network"].variants == ("network", "networks", "network’s")
+    assert report.overall_expressions.keywords[0].stem == "connect network"
+    assert report.overall_expressions.keywords[0].frequency == 2
+
+
+def test_english_exclusions_apply_to_word_and_expression_groups():
+    report = AnalysisService(
+        TextPreprocessor(language="english", excluded_terms=("network's",))
+    ).analyze([Document("Networks", "Secure networks connect to the network’s devices.")])
+
+    assert "network" not in {item.stem for item in report.overall.keywords}
+    assert not report.overall_expressions.keywords
+
+
+def test_unsupported_language_has_a_clear_error():
+    with pytest.raises(ValueError, match="Idioma de análise não suportado"):
+        TextPreprocessor(language="spanish")
+
+
 def test_empty_document_collection_is_rejected():
     with pytest.raises(ValueError):
         identity_service().analyze([])

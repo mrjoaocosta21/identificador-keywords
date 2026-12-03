@@ -1,3 +1,108 @@
+@supports (color: light-dark(white, black)) {
+    [data-testid="stApp"] {
+        --card-background: light-dark(#FFFFFF, #172437);
+        --ui-accent: light-dark(#155E75, #8DE7D7);
+        --table-heading-background: light-dark(#E8EEF3, #21324A);
+    }
+}
+
+[data-testid="stMainBlockContainer"] {
+    max-width: 54rem;
+    padding-top: clamp(4rem, 6vw, 5.5rem);
+}
+
+.st-key-analysis_intro {
+    margin-bottom: 0.75rem;
+}
+
+.st-key-analysis_intro h1 {
+    font-size: clamp(1.875rem, 5vw, 2.875rem);
+    line-height: 1.12;
+    text-wrap: balance;
+}
+
+.st-key-analysis_intro p {
+    max-width: 52ch;
+    font-size: 1.0625rem;
+}
+
+:is(.st-key-analysis_input, .st-key-analysis_results) h2 {
+    font-size: clamp(1.375rem, 3vw, 1.75rem);
+    line-height: 1.2;
+}
+
+.st-key-analysis_input,
+.st-key-analysis_results,
+.st-key-ranking_metrics [data-testid="stMetric"] {
+    background-color: var(--card-background, color-mix(in srgb, currentColor 6%, transparent));
+    border-radius: 0.75rem;
+}
+
+.st-key-analysis_results {
+    margin-top: 0.5rem;
+}
+
+#resultados-da-analise {
+    scroll-margin-top: 4rem;
+}
+
+:is(.st-key-analysis_input, .st-key-analysis_results) [data-testid="stWidgetLabel"] p {
+    font-weight: 600;
+}
+
+:is(.st-key-analysis_input, .st-key-analysis_results) :is(
+    [data-testid="stButton"] button,
+    [data-testid="stDownloadButton"] button,
+    [role="radiogroup"] label,
+    summary
+) {
+    min-height: 2.75rem;
+}
+
+.st-key-analysis_input button[kind="primary"] {
+    min-height: 3rem;
+    font-weight: 650;
+}
+
+.st-key-analysis_input button[kind="tertiary"] {
+    color: var(--ui-accent, currentColor);
+}
+
+.st-key-ranking_metrics {
+    margin-top: 0.5rem;
+}
+
+.st-key-ranking_metrics h3 {
+    font-size: 1.125rem;
+}
+
+.st-key-ranking_metrics [data-testid="stMetricValue"] {
+    color: var(--ui-accent, currentColor);
+    font-variant-numeric: tabular-nums;
+}
+
+.st-key-ranking_table thead th {
+    background-color: var(--table-heading-background, color-mix(in srgb, currentColor 10%, transparent));
+}
+
+.st-key-ranking_table :is(th, td):last-child {
+    width: clamp(6rem, 25%, 9rem);
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+}
+
+[data-testid="stApp"] :where(
+    button,
+    input,
+    textarea,
+    summary,
+    a[href],
+    [role="combobox"]
+):focus-visible {
+    outline: 2px solid var(--ui-accent, currentColor);
+    outline-offset: 2px;
+}
+
 [data-testid="stCaptionContainer"] {
     opacity: 0.8;
 }
@@ -14,18 +119,4 @@
 [data-testid="stTable"] :is(th, td) {
     white-space: normal;
     overflow-wrap: anywhere;
-}
-
-@media (max-width: 640px) {
-    [data-testid="stMainBlockContainer"] {
-        padding-top: 4.25rem;
-    }
-
-    [data-testid="stMainBlockContainer"] h1 {
-        font-size: 1.875rem;
-    }
-
-    .st-key-analysis_input h2 {
-        font-size: 1.375rem;
-    }
 }

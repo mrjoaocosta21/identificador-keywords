@@ -1,4 +1,4 @@
-"""Normalização, filtragem de stopwords e stemming do português."""
+"""Normalização, filtragem de stopwords e stemming por idioma."""
 
 import unicodedata
 from collections import Counter, defaultdict
@@ -9,6 +9,12 @@ from pathlib import Path
 from nltk.stem import SnowballStemmer
 
 from .models import Document, PreprocessingTrace
+
+_STOPWORD_FILES = {
+    "portuguese": "stopwords_pt.txt",
+    "english": "stopwords_en.txt",
+}
+_APOSTROPHES = {"'", "’"}
 
 
 def _without_accents(text: str) -> str:
@@ -21,20 +27,31 @@ def _without_accents(text: str) -> str:
     )
 
 
-def _separate_words(text: str) -> str:
+def _is_internal_apostrophe(text: str, index: int) -> bool:
+    return 0 < index < len(text) - 1 and text[index - 1].isalpha() and text[index + 1].isalpha()
+
+
+def _separate_words(text: str, *, keep_apostrophes: bool) -> str:
     """Substitui pontuação, números e símbolos por separadores."""
 
     return "".join(
-        character if character.isalpha() or character.isspace() else " " for character in text
+        character
+        if character.isalpha()
+        or character.isspace()
+        or (keep_apostrophes and character in _APOSTROPHES and _is_internal_apostrophe(text, index))
+        else " "
+        for index, character in enumerate(text)
     )
 
 
-def _word_spans(text: str) -> Iterator[tuple[int, int]]:
+def _word_spans(text: str, *, keep_apostrophes: bool) -> Iterator[tuple[int, int]]:
     """Mantém as posições das palavras para verificar a vizinhança no original."""
 
     start = None
     for index, character in enumerate(text):
-        if character.isalpha():
+        if character.isalpha() or (
+            keep_apostrophes and character in _APOSTROPHES and _is_internal_apostrophe(text, index)
+        ):
             if start is None:
                 start = index
         elif start is not None:
@@ -51,10 +68,14 @@ def _within_phrase(gap: str) -> bool:
     return line_breaks < 2
 
 
-def _load_stopwords() -> tuple[str, ...]:
+def _comparison_form(text: str) -> str:
+    return _without_accents(text).replace("’", "'")
+
+
+def _load_stopwords(language: str) -> tuple[str, ...]:
     """Lê a lista local, mantendo a análise disponível sem downloads."""
 
-    path = Path(__file__).parent / "data" / "stopwords_pt.txt"
+    path = Path(__file__).parent / "data" / _STOPWORD_FILES[language]
     return tuple(
         line.strip()
         for line in path.read_text(encoding="utf-8").splitlines()
@@ -80,35 +101,38 @@ class TextPreprocessor:
         stopwords: Iterable[str] | None = None,
         stemmer: Callable[[str], str] | None = None,
         *,
+        language: str = "portuguese",
         excluded_terms: Iterable[str] = (),
     ) -> None:
-        words = _load_stopwords() if stopwords is None else stopwords
+        if language not in _STOPWORD_FILES:
+            raise ValueError(f"Idioma de análise não suportado: {language!r}.")
+        self._keep_apostrophes = language == "english"
+        words = _load_stopwords(language) if stopwords is None else stopwords
         self._stopwords = frozenset(
-            _without_accents(unicodedata.normalize("NFC", word.lower().strip()))
+            _comparison_form(unicodedata.normalize("NFC", word.lower().strip()))
             for word in words
             if word.strip()
         )
-        self._stemmer = SnowballStemmer("portuguese").stem if stemmer is None else stemmer
+        self._stemmer = SnowballStemmer(language).stem if stemmer is None else stemmer
         excluded = tuple(
             unicodedata.normalize("NFC", term.strip().lower()) for term in excluded_terms
         )
-        self._excluded_tokens = frozenset(_without_accents(term) for term in excluded if term)
+        self._excluded_tokens = frozenset(_comparison_form(term) for term in excluded if term)
         self._excluded_stems = frozenset(self._stem(term) for term in excluded if term)
 
     def _stem(self, token: str) -> str:
         return _without_accents(self._stemmer(token).lower())
 
     def process(self, document: Document) -> ProcessedDocument:
-        """Processa sem perder os acentos exigidos pelo stemmer português.
+        """Preserva a grafia original em minúsculas para o stemming e a exibição.
 
-        O rastro apresenta as formas normalizadas. Em paralelo, a grafia
-        original em minúsculas é conservada para o stemming e a exibição.
-        Somente sequências de letras são consideradas palavras.
+        O rastro apresenta as formas normalizadas. Em inglês, apóstrofos entre
+        letras permanecem no token para tratar contrações e possessivos.
         """
 
         lowercase_text = unicodedata.normalize("NFC", document.text.lower())
         normalized_text = _without_accents(lowercase_text)
-        separated_text = _separate_words(normalized_text)
+        separated_text = _separate_words(normalized_text, keep_apostrophes=self._keep_apostrophes)
 
         tokens: list[str] = []
         filtered_tokens: list[str] = []
@@ -119,12 +143,12 @@ class TextPreprocessor:
         previous_end = 0
         previous_occurrence = None
 
-        for start, end in _word_spans(lowercase_text):
+        for start, end in _word_spans(lowercase_text, keep_apostrophes=self._keep_apostrophes):
             adjacent = previous_end > 0 and _within_phrase(lowercase_text[previous_end:start])
             total_pairs += adjacent
             previous_end = end
             original_token = lowercase_text[start:end]
-            token = _without_accents(original_token)
+            token = _comparison_form(original_token)
             tokens.append(token)
             if token in self._stopwords or token in self._excluded_tokens:
                 previous_occurrence = None

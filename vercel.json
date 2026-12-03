@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "asgi.py": {
+      "includeFiles": "{app.py,.streamlit/config.toml,interface/**,palavras_chave/data/**,exemplos/pln.txt,exemplos/pln_en.txt}",
+      "excludeFiles": "{tests/**,avaliacao/**,docs/**,requirements-dev.txt,.streamlit/secrets.toml}"
+    }
+  }
+}

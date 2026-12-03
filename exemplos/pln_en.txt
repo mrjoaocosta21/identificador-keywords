@@ -1,0 +1,5 @@
+Natural language processing helps computers analyze written language. Text analysis can identify terms that appear repeatedly in a document.
+
+Keyword extraction starts by separating words and removing common words. Stemming groups related forms, such as connection and connections, before counting their occurrences.
+
+Text analysis can also count neighboring words. An expression such as keyword extraction can describe a topic more precisely than a single word. A frequency ranking shows how often these words and expressions appear.

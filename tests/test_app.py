@@ -257,3 +257,29 @@ def test_consolidated_ranking_displays_contribution_by_file(app):
 
     assert app.table[1].value["Variantes"].iloc[0] == "rede × 1, redes × 2"
     assert app.table[2].value["Frequência"].tolist() == [2, 1, 0]
+
+
+def test_changing_language_keeps_the_previous_report_until_reanalysis(app):
+    text = "The connected networks and the connecting network."
+    submit_text(app, text)
+    assert app.selectbox(key="analysis_language").value == "portuguese"
+    assert "the" in app.table[0].value["Termo"].tolist()
+    previous_report = app.session_state["report"]
+
+    app.selectbox(key="analysis_language").set_value("english").run()
+    assert app.text_area(key="text_content").value == text
+    assert app.session_state["report"] == previous_report
+    assert any("alterações pendentes" in message.value for message in app.info)
+    assert any("· Português ·" in caption.value for caption in app.caption)
+
+    click(app, "Analisar conteúdo")
+    assert not app.exception
+    assert app.success
+    assert "the" not in app.table[0].value["Termo"].tolist()
+    assert any("· Inglês ·" in caption.value for caption in app.caption)
+
+
+def test_example_matches_the_selected_language(app):
+    app.selectbox(key="analysis_language").set_value("english").run()
+    click(app, "Usar texto de exemplo")
+    assert app.text_area(key="text_content").value.startswith("Natural language processing")

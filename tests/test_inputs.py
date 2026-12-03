@@ -9,8 +9,20 @@ from palavras_chave.inputs import (
     MAX_TOTAL_CHARACTERS,
     InputError,
     decode_text_file,
+    parse_excluded_terms,
     validate_documents,
 )
+
+
+def test_exclusions_accept_internal_apostrophes_only_in_english():
+    assert parse_excluded_terms("NETWORK’S, studies", language="english") == (
+        "network’s",
+        "studies",
+    )
+    with pytest.raises(InputError):
+        parse_excluded_terms("network’s")
+    with pytest.raises(InputError):
+        parse_excluded_terms("'network", language="english")
 
 
 def test_utf8_file_preserves_text_and_accepts_uppercase_extension():
