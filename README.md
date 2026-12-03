@@ -25,21 +25,21 @@ py -m venv .venv
 .\.venv\Scripts\python.exe -m streamlit run app.py
 ```
 
-Abra [http://127.0.0.1:8501](http://127.0.0.1:8501). Para experimentar, escolha o **Idioma do texto**, clique em **Usar texto de exemplo** e depois em **Analisar conteúdo**. Use `Ctrl+C` no terminal para encerrar.
+Abra [http://127.0.0.1:8501](http://127.0.0.1:8501). Para experimentar, escolha o **Idioma do texto**, clique em **Usar texto de exemplo** e depois em **Analisar conteúdo**. Quando a análise terminar, clique em **Ver resultados** para ir ao ranking. Use `Ctrl+C` no terminal para encerrar.
 
 As versões de execução estão fixadas em [requirements.txt](requirements.txt) e são as mesmas da seção `[project]` do [pyproject.toml](pyproject.toml), usada no build da Vercel.
 
 ## Usar a aplicação
 
-1. Escolha entre **Colar texto** e **Enviar arquivos .txt**.
-2. Selecione **Português** ou **Inglês** em **Idioma do texto**. O idioma escolhido vale para todos os arquivos. Abra **Opções da análise** para alterar o número de resultados ou ignorar termos separados por vírgula, como `estudo, resultado` ou `study, result`.
-3. Clique em **Analisar conteúdo** e selecione **Palavras-chave** ou **Expressões**.
-4. Ao enviar vários arquivos, alterne entre **Todos os documentos** e o ranking individual. Abra **Ver radicais e variantes** para conferir as contagens e **Ver contribuição por arquivo** para detalhar um grupo no ranking consolidado.
-5. Use **Entenda o processamento** para acompanhar as etapas e **Baixar ranking em CSV** para exportar o resultado selecionado.
+1. Em **Adicione o conteúdo**, escolha **Colar texto** ou **Enviar arquivos .txt**. Selecione **Português** ou **Inglês** em **Idioma do texto**. O idioma escolhido vale para todos os arquivos.
+2. Para personalizar a análise, abra **Opções da análise**. Você pode alterar o número de resultados ou ignorar termos separados por vírgula, como `estudo, resultado` ou `study, result`.
+3. Clique em **Analisar conteúdo** e use **Ver resultados** para chegar à seção **Resultados da análise**.
+4. Selecione **Palavras-chave** ou **Expressões**. Ao enviar vários arquivos, use **Resultado para visualizar** para alternar entre **Todos os documentos** e um arquivo individual.
+5. Use **Baixar ranking em CSV** para exportar o ranking selecionado. Abaixo da tabela e do botão de exportação, o **Resumo do processamento** mostra as contagens. Os detalhes incluem variantes, contribuição por arquivo quando disponível, gráfico de frequências e etapas do processamento.
 
 Ao editar o conteúdo, o idioma, N ou as exclusões, clique em **Analisar conteúdo** para atualizar o resultado. **Limpar análise** remove a entrada, as exclusões e o relatório da sessão.
 
-O tema segue a preferência do sistema. Para escolher manualmente, abra o menu **⋮** no canto superior direito e selecione **Dark** ou **Light**.
+O tema segue a preferência do sistema. Para escolher manualmente, abra o menu **⋮** no canto superior direito e selecione **Dark** ou **Light**. A barra usa o modo `viewer` do Streamlit, que oculta o botão **Deploy** e as opções de desenvolvimento. [Configuração do Streamlit](https://docs.streamlit.io/develop/api-reference/configuration/config.toml#client)
 
 | Limite | Valor |
 | --- | --- |
@@ -47,13 +47,13 @@ O tema segue a preferência do sistema. Para escolher manualmente, abra o menu *
 | Documentos por análise | Até 20 |
 | Tamanho de cada arquivo | Até 1.000.000 bytes |
 | Texto colado ou soma dos documentos | Até 2.000.000 de caracteres |
-| Resultados por ranking | N inteiro positivo |
+| Resultados por ranking | N inteiro positivo, com padrão de 10 |
 
 ## Publicar na Vercel
 
 1. Faça commit das alterações que quer publicar e envie a branch ao GitHub.
 2. Em [New Project na Vercel](https://vercel.com/new), importe o repositório e mantenha a raiz do projeto e os comandos de build padrão.
-3. Confirme que o **Fluid Compute** está ativo nas configurações, pois o Streamlit usa WebSocket. O pacote do Streamlit usa **Large Functions**, que a Vercel ativa em projetos novos. Se estiver reutilizando um projeto e o recurso estiver desativado, adicione `VERCEL_SUPPORT_LARGE_FUNCTIONS` com valor `1` em **Environment Variables**. Clique em **Deploy**. [Large Functions na Vercel](https://vercel.com/changelog/vercel-functions-can-now-be-up-to-5-gb-in-package-size)
+3. Confirme que o **Fluid Compute** está ativo nas configurações, pois o Streamlit usa WebSocket. O pacote do Streamlit usa **Large Functions**, que a Vercel ativa em projetos novos. Se estiver reutilizando um projeto e o recurso estiver desativado, adicione `VERCEL_SUPPORT_LARGE_FUNCTIONS` com valor `1` em **Environment Variables**. No painel da Vercel, clique em **Deploy**. [Large Functions na Vercel](https://vercel.com/changelog/vercel-functions-can-now-be-up-to-5-gb-in-package-size)
 4. No endereço gerado, teste **Usar texto de exemplo**, o upload de um `.txt` e **Baixar ranking em CSV**.
 
 O [`pyproject.toml`](pyproject.toml) indica à Vercel a entrada `asgi:app` e o [`.python-version`](.python-version) define Python 3.13 para o build. O [`vercel.json`](vercel.json) inclui no pacote os estilos, a localização, o tema, as listas de stopwords e os exemplos usados pela interface. [Runtime Python](https://vercel.com/docs/functions/runtimes/python) · [WebSockets na Vercel](https://vercel.com/docs/functions/websockets)
@@ -72,7 +72,7 @@ Na Vercel, uma reconexão pode chegar a outra instância e reiniciar a análise,
 | --- | --- |
 | [app.py](app.py) | Entrada, organização dos componentes e exibição dos resultados no Streamlit |
 | [asgi.py](asgi.py) | Entrada ASGI do Streamlit para a Vercel |
-| [.streamlit/config.toml](.streamlit/config.toml) | Tema, endereço local e limites do servidor Streamlit |
+| [.streamlit/config.toml](.streamlit/config.toml) | Temas, barra do aplicativo, endereço local e limites do servidor Streamlit |
 | [interface/](interface/) | CSS responsivo e localização dos controles nativos em português |
 | [palavras_chave/](palavras_chave/) | Validação, pré-processamento, contagem, modelos de dados e exportação |
 | [avaliacao/](avaliacao/) | Textos anotados e cálculo de precisão no top 5 |
