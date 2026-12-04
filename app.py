@@ -148,10 +148,14 @@ def render_input() -> AnalysisInput:
                 persist_state="page",
                 height=144,
                 max_chars=MAX_TOTAL_CHARACTERS,
-                placeholder=f"Cole um texto em {LANGUAGE_LABELS[language].lower()}.",
-                help="O texto é processado na sessão e não é salvo em arquivo.",
+                placeholder=(
+                    "Ex.: Artificial intelligence identifies patterns in text."
+                    if language == "english"
+                    else "Ex.: A inteligência artificial identifica padrões em textos."
+                ),
                 on_change=clear_input_error,
             )
+            st.caption("O texto é processado somente nesta sessão e não é salvo em arquivo.")
             st.button("Usar texto de exemplo", type="tertiary", on_click=load_example)
         else:
             uploads = st.file_uploader(
@@ -178,9 +182,12 @@ def render_input() -> AnalysisInput:
                 "Termos para ignorar",
                 key="excluded_terms",
                 placeholder="study, result" if language == "english" else "estudo, resultado",
-                help="Separe as palavras por vírgula. Variantes com o mesmo radical são ignoradas.",
                 on_change=clear_input_error,
             ).strip()
+            st.caption(
+                "Separe as palavras por vírgula. "
+                "Variantes com o mesmo radical também serão ignoradas."
+            )
         content = text if mode == TEXT_MODE else tuple(upload.file_id for upload in uploads)
         selection = AnalysisInput(mode, top_n, content, exclusions=exclusions, language=language)
 
@@ -401,7 +408,8 @@ def render_results(report: AnalysisReport, selection: AnalysisInput) -> None:
             "Selecione Analisar conteúdo para atualizar."
         )
     else:
-        st.success("Análise concluída.")
+        with st.container(key="analysis_success"):
+            st.success("Análise concluída.", icon=":material/check_circle:")
     scope = -1
     if count > 1:
         scope = st.selectbox(
@@ -460,8 +468,11 @@ def main() -> None:
     st.html(UI_DIR / "styles.css")
     st.html(UI_DIR / "localization.html", unsafe_allow_javascript=True)
     with st.container(key="analysis_intro", gap="small"):
-        st.title("Identificador de palavras-chave")
-        st.write("Analise palavras e expressões em português ou inglês.")
+        st.html('<p class="app-eyebrow">Análise de texto</p>')
+        st.title("Identificador de :primary[palavras-chave]")
+        st.write(
+            "Extraia e compare palavras e expressões relevantes em português ou inglês."
+        )
     selection = render_input()
 
     if report := st.session_state.get("report"):

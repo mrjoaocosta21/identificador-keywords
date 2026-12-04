@@ -25,7 +25,7 @@ def submit_text(app, text):
 
 
 def test_initial_page_offers_analysis_and_example(app):
-    assert app.title[0].value == "Identificador de palavras-chave"
+    assert app.title[0].value == "Identificador de :primary[palavras-chave]"
     assert app.text_area(key="text_content").value == ""
     assert {button.label for button in app.button} == {
         "Usar texto de exemplo",

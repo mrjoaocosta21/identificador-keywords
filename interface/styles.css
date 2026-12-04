@@ -1,8 +1,20 @@
 @supports (color: light-dark(white, black)) {
     [data-testid="stApp"] {
-        --card-background: light-dark(#FFFFFF, #172437);
+        --card-background: light-dark(#FFFFFF, #1E2A38);
+        --control-background: light-dark(#FFFFFF, #1A2532);
+        --secondary-text: light-dark(#5F6F7C, #AAB8C7);
+        --placeholder-text: light-dark(#667684, #A0AEC0);
         --ui-accent: light-dark(#155E75, #8DE7D7);
-        --table-heading-background: light-dark(#E8EEF3, #21324A);
+        --complement-accent: light-dark(#9A3F24, #F0A3AD);
+        --complement-container: light-dark(#F6DDD5, #4A252C);
+        --complement-text: light-dark(#6C2B19, #FFD9DE);
+        --link-hover: light-dark(#0E485B, #B7F3EA);
+        --link-visited: light-dark(#6D3C91, #D4B4F8);
+        --table-heading-background: light-dark(#E8EEF3, #263647);
+        --shadow-color: light-dark(rgb(23 43 58 / 8%), rgb(0 0 0 / 28%));
+        --success-border: light-dark(#0F6B2F, #8EE7AF);
+        --success-ring: light-dark(rgb(15 107 47 / 14%), rgb(142 231 175 / 16%));
+        --success-shadow: light-dark(rgb(7 76 34 / 16%), rgb(0 0 0 / 34%));
     }
 }
 
@@ -12,18 +24,60 @@
 }
 
 .st-key-analysis_intro {
-    margin-bottom: 0.75rem;
+    margin-bottom: clamp(1.5rem, 4vw, 2.5rem);
+}
+
+.st-key-analysis_intro .app-eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 0 0.25rem;
+    color: var(--ui-accent, currentColor);
+    font-size: 0.75rem;
+    font-weight: 750;
+    letter-spacing: 0.12em;
+    line-height: 1.4;
+    text-transform: uppercase;
+}
+
+.st-key-analysis_intro .app-eyebrow::before {
+    width: 0.5rem;
+    height: 0.5rem;
+    flex: 0 0 auto;
+    border-radius: 999px;
+    background: var(--complement-accent, currentColor);
+    box-shadow: 0 0 0 3px var(--complement-container, transparent);
+    content: "";
 }
 
 .st-key-analysis_intro h1 {
-    font-size: clamp(1.875rem, 5vw, 2.875rem);
-    line-height: 1.12;
+    max-width: 17ch;
+    margin-bottom: 0.25rem;
+    font-size: clamp(2.25rem, 6vw, 3.5rem);
+    font-weight: 750;
+    letter-spacing: -0.025em;
+    line-height: 1.06;
     text-wrap: balance;
 }
 
-.st-key-analysis_intro p {
+.st-key-analysis_intro h1::after {
+    display: block;
+    width: 4rem;
+    height: 0.25rem;
+    margin-top: 1rem;
+    border-radius: 999px;
+    background: linear-gradient(
+        90deg,
+        var(--ui-accent, currentColor) 0 72%,
+        var(--complement-accent, currentColor) 72% 100%
+    );
+    content: "";
+}
+
+.st-key-analysis_intro p:not(.app-eyebrow) {
     max-width: 52ch;
     font-size: 1.0625rem;
+    line-height: 1.55;
 }
 
 :is(.st-key-analysis_input, .st-key-analysis_results) h2 {
@@ -38,8 +92,32 @@
     border-radius: 0.75rem;
 }
 
+.st-key-analysis_input,
+.st-key-analysis_results {
+    box-shadow:
+        0 1px 2px var(--shadow-color, rgb(23 43 58 / 8%)),
+        0 8px 24px var(--shadow-color, rgb(23 43 58 / 8%));
+}
+
 .st-key-analysis_results {
     margin-top: 0.5rem;
+}
+
+.st-key-analysis_success {
+    margin-block: 0.25rem 0.75rem;
+}
+
+.st-key-analysis_success [data-testid="stAlert"] {
+    border: 2px solid var(--success-border, currentColor);
+    border-radius: 0.75rem;
+    box-shadow:
+        0 0 0 3px var(--success-ring, transparent),
+        0 8px 20px var(--success-shadow, transparent);
+}
+
+.st-key-analysis_success [data-testid="stMarkdownContainer"] p {
+    font-size: 1rem;
+    font-weight: 700;
 }
 
 #resultados-da-analise {
@@ -66,6 +144,16 @@
 
 .st-key-analysis_input button[kind="tertiary"] {
     color: var(--ui-accent, currentColor);
+}
+
+[data-testid="stApp"] :is([data-baseweb="input"], [data-baseweb="textarea"]) {
+    background-color: var(--control-background, transparent);
+    border-radius: 0.75rem;
+}
+
+[data-testid="stApp"] :is(input, textarea)::placeholder {
+    color: var(--placeholder-text, currentColor);
+    opacity: 1;
 }
 
 .st-key-ranking_metrics {
@@ -104,7 +192,21 @@
 }
 
 [data-testid="stCaptionContainer"] {
-    opacity: 0.8;
+    color: var(--secondary-text, currentColor);
+    opacity: 1;
+}
+
+[data-testid="stMarkdownContainer"] a {
+    text-decoration-thickness: 0.08em;
+    text-underline-offset: 0.18em;
+}
+
+[data-testid="stMarkdownContainer"] a:hover {
+    color: var(--link-hover, currentColor);
+}
+
+[data-testid="stMarkdownContainer"] a:visited {
+    color: var(--link-visited, currentColor);
 }
 
 [data-testid="stElementContainer"]:has([data-app-localization]) {
