@@ -25,7 +25,7 @@ py -m venv .venv
 .\.venv\Scripts\python.exe -m streamlit run app.py
 ```
 
-Abra [http://127.0.0.1:8501](http://127.0.0.1:8501). Para experimentar, escolha o **Idioma do texto**, clique em **Usar texto de exemplo** e depois em **Analisar conteúdo**. Quando a análise terminar, clique em **Ver resultados** para ir ao ranking. Use `Ctrl+C` no terminal para encerrar.
+Abra [http://127.0.0.1:8501](http://127.0.0.1:8501). Para experimentar, escolha o **Idioma do texto**, cole um texto ou envie um dos arquivos da pasta [`exemplos/`](exemplos/) e clique em **Analisar conteúdo**. Quando a análise terminar, clique em **Ver resultados** para ir ao ranking. Use `Ctrl+C` no terminal para encerrar.
 
 As versões de execução estão fixadas em [requirements.txt](requirements.txt) e são as mesmas da seção `[project]` do [pyproject.toml](pyproject.toml), usada no build da Vercel.
 
@@ -39,7 +39,25 @@ As versões de execução estão fixadas em [requirements.txt](requirements.txt)
 
 Ao editar o conteúdo, o idioma, N ou as exclusões, clique em **Analisar conteúdo** para atualizar o resultado. **Limpar análise** remove a entrada, as exclusões e o relatório da sessão.
 
-O tema segue a preferência do sistema. Para escolher manualmente, abra o menu **⋮** no canto superior direito e selecione **Dark** ou **Light**. A barra usa o modo `viewer` do Streamlit, que oculta o botão **Deploy** e as opções de desenvolvimento. [Configuração do Streamlit](https://docs.streamlit.io/develop/api-reference/configuration/config.toml#client)
+O modo escuro é o tema inicial. Para escolher manualmente, abra o menu **⋮** no canto superior direito e selecione **Dark** ou **Light**. A barra usa o modo `viewer` do Streamlit, que oculta o botão **Deploy** e as opções de desenvolvimento. [Configuração do Streamlit](https://docs.streamlit.io/develop/api-reference/configuration/config.toml#client)
+
+## Interface, temas e acessibilidade
+
+O cabeçalho usa um único `h1`, escala tipográfica responsiva e um detalhe bicolor para destacar a finalidade da aplicação sem competir com o formulário. Cards, controles, tabelas e estados de feedback compartilham os mesmos tokens visuais nos modos claro e escuro.
+
+| Papel | Tema claro | Tema escuro |
+| --- | --- | --- |
+| Fundo da página | `#F2F4F7` | `#121A24` |
+| Superfície dos cards | `#FFFFFF` | `#1E2A38` |
+| Cor primária | `#155E75` | `#63CFC2` |
+| Complementar decorativa | `#9A3F24` | `#F0A3AD` |
+| Texto principal | `#172B3A` | `#E2E8F0` |
+| Fundo de sucesso | `#CFEFD8` | `#1C4B2D` |
+| Texto de sucesso | `#074C22` | `#D1FADE` |
+
+A complementar terracota/coral aparece somente em detalhes do cabeçalho e como segunda cor categórica dos gráficos. Ela não é usada em botões, links ou validação, pois esses tons se aproximam visualmente do estado de erro. O aviso **Análise concluída** combina ícone, texto, borda e cor, evitando depender exclusivamente do verde.
+
+A interface mantém foco visível, rótulos associados aos campos, alvos interativos com pelo menos 44 px e contraste mínimo de `4,5:1` para os pares de texto verificados. Placeholders funcionam como exemplos; instruções importantes permanecem visíveis abaixo dos campos.
 
 | Limite | Valor |
 | --- | --- |
@@ -54,9 +72,9 @@ O tema segue a preferência do sistema. Para escolher manualmente, abra o menu *
 1. Faça commit das alterações que quer publicar e envie a branch ao GitHub.
 2. Em [New Project na Vercel](https://vercel.com/new), importe o repositório e mantenha a raiz do projeto e os comandos de build padrão.
 3. Confirme que o **Fluid Compute** está ativo nas configurações, pois o Streamlit usa WebSocket. O pacote do Streamlit usa **Large Functions**, que a Vercel ativa em projetos novos. Se estiver reutilizando um projeto e o recurso estiver desativado, adicione `VERCEL_SUPPORT_LARGE_FUNCTIONS` com valor `1` em **Environment Variables**. No painel da Vercel, clique em **Deploy**. [Large Functions na Vercel](https://vercel.com/changelog/vercel-functions-can-now-be-up-to-5-gb-in-package-size)
-4. No endereço gerado, teste **Usar texto de exemplo**, o upload de um `.txt` e **Baixar ranking em CSV**.
+4. No endereço gerado, teste um texto colado, o upload de um `.txt` e **Baixar ranking em CSV**.
 
-O [`pyproject.toml`](pyproject.toml) indica à Vercel a entrada `asgi:app` e o [`.python-version`](.python-version) define Python 3.13 para o build. O [`vercel.json`](vercel.json) inclui no pacote os estilos, a localização, o tema, as listas de stopwords e os exemplos usados pela interface. [Runtime Python](https://vercel.com/docs/functions/runtimes/python) · [WebSockets na Vercel](https://vercel.com/docs/functions/websockets)
+O [`pyproject.toml`](pyproject.toml) indica à Vercel a entrada `asgi:app` e o [`.python-version`](.python-version) define Python 3.13 para o build. O [`vercel.json`](vercel.json) define explicitamente os estilos, a localização, o tema, as listas de stopwords e os exemplos incluídos no pacote; mantenha essa lista sincronizada conforme a seção **Manutenção dos exemplos**. [Runtime Python](https://vercel.com/docs/functions/runtimes/python) · [WebSockets na Vercel](https://vercel.com/docs/functions/websockets)
 
 Para testar essa mesma entrada localmente, execute na raiz do repositório, com as dependências instaladas.
 
@@ -73,13 +91,17 @@ Na Vercel, uma reconexão pode chegar a outra instância e reiniciar a análise,
 | [app.py](app.py) | Entrada, organização dos componentes e exibição dos resultados no Streamlit |
 | [asgi.py](asgi.py) | Entrada ASGI do Streamlit para a Vercel |
 | [.streamlit/config.toml](.streamlit/config.toml) | Temas, barra do aplicativo, endereço local e limites do servidor Streamlit |
-| [interface/](interface/) | CSS responsivo e localização dos controles nativos em português |
+| [interface/](interface/) | CSS responsivo, localização dos controles e referências visuais da interface |
 | [palavras_chave/](palavras_chave/) | Validação, pré-processamento, contagem, modelos de dados e exportação |
 | [avaliacao/](avaliacao/) | Textos anotados e cálculo de precisão no top 5 |
 | [exemplos/](exemplos/) | Arquivos de exemplo para experimentar a aplicação |
 | [tests/](tests/) | Testes do processamento, da interface, da exportação e da avaliação |
 
-Para editar a interface, comece em `render_input()` para o formulário, `render_results()` e `render_ranking()` para a área de resultados, e `main()` para o título e a organização da página. Em `.streamlit/config.toml`, a seção `[theme]` define a fonte e as seções `[theme.dark]` e `[theme.light]` definem as paletas. As superfícies dos cards, o foco e os ajustes de tela estreita ficam em [interface/styles.css](interface/styles.css).
+Para editar a interface, comece em `render_input()` para o formulário, `render_results()` e `render_ranking()` para a área de resultados, e `main()` para o título e a organização da página. Em `.streamlit/config.toml`, a seção `[theme]` define a fonte e as seções `[theme.dark]` e `[theme.light]` definem as paletas, incluindo cores semânticas e categóricas. As superfícies, a hierarquia do cabeçalho, os estados de foco e os ajustes responsivos ficam em [interface/styles.css](interface/styles.css). O arquivo [interface/design.md](interface/design.md) reúne as dicas visuais usadas como referência.
+
+### Manutenção dos exemplos
+
+A pasta [`exemplos/`](exemplos/) contém textos em português e inglês para testes manuais. A constante `EXAMPLE_FILES` em [app.py](app.py) define quais arquivos o botão **Usar texto de exemplo** carrega. Ao renomear ou substituir esses arquivos, atualize também `EXAMPLE_FILES`, a propriedade `includeFiles` de [vercel.json](vercel.json) e os testes da interface para manter os ambientes local e publicado consistentes.
 
 ## Validação e desenvolvimento
 
